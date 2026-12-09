@@ -16,7 +16,7 @@ In this project, operators needed to see every detail of each coil (coil number,
 
 ### 1. QR Scan Ingestion & PLC Write
 
-![QR Flow](screenshots/flow.png)
+![QR Flow](flow.png)
 
 Scans arrive as JSON on an HTTP endpoint (`POST /scan-qr`) and are acknowledged immediately. *Function 1* parses the QR content, stores every field in a coil store keyed by coil number, and sends three keys (thickness, width, batch) to the main PLC through an S7 write node.
 
@@ -26,7 +26,7 @@ An S7 read node watches the main PLC's coil queue, and a 10-second resync re-sen
 
 ### 3. Virtual PLC DB1 Live View
 
-![Virtual PLC DB1](screenshots/db1-view.png)
+![Virtual PLC DB1](db1-view.png)
 
 The virtual S7 server listens on the standard S7 port (102, rack 0 / slot 2) and holds a 1600-byte DB1: **10 rows of 160 bytes**, one per queue slot (row *r* starts at DBB (r−1)×160). A browser page shows DB1 live, refreshing every 2 seconds, with empty rows greyed out; the same data is available as JSON at `/db1.json`.
 
@@ -51,7 +51,7 @@ The virtual S7 server listens on the standard S7 port (102, rack 0 / slot 2) and
 
 ### 4. WinCC Operator Screen
 
-![WinCC Screen](screenshots/wincc.png)
+![WinCC Screen](wincc.png)
 
 WinCC reads DB1 from the virtual PLC through a standard S7 connection and shows every field of every coil at its current position on the line. The coil tracking screen has:
 
