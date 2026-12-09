@@ -60,55 +60,17 @@ WinCC reads DB1 from the virtual PLC through a standard S7 connection and shows 
 * **The entry queue** (coils 1–5, with a page for coils 6–10), each row showing its coil's data, plus UP / DN / PULL / DEL buttons for managing the queue.
 * A switch between card view and table view, and an AUTO / MANUAL mode.
 
-## 🚀 Getting Started
+## 🧩 How the Virtual PLC Works
 
-### 1. Virtual S7 PLC
+* **Software S7 server:** a Node.js service built on Snap7 that answers S7 requests on port 102 (rack 0 / slot 2), so WinCC treats it like a real PLC.
+* **Dedicated device:** on a PC with WinCC or STEP 7, the Siemens service already holds port 102, so the virtual PLC runs on a separate device (a SIMATIC IOT2050 running Debian), as a systemd service that starts on boot and restarts on failure.
+* **HTTP bridge:** Node-RED writes one DB1 row at a time with `POST /update` (row number plus the coil record), and clears a row by sending an empty record.
+* **In-memory DB1:** the data block lives only in memory; after a restart, the flow's 10-second resync rebuilds it automatically.
+* **Arabic text support:** customer names are encoded in Windows-1256, so they display correctly in WinCC string tags.
+* **Built-in diagnostics:** a live `/db1` web view, a verbose request log, and an S7 wire decoder that shows every message between the HMI and the virtual PLC.
+* **WinCC 7.5 note:** cyclic read services must be turned off in the S7 channel, because the virtual PLC answers normal reads only.
 
-WinCC's S7 driver always uses TCP port **102**, and on a PC with WinCC or STEP 7 installed, the Siemens service `s7oiehsx64` already holds that port. Run the virtual PLC on a **separate device** where port 102 is free (for example an industrial edge device or a small PC).
-
-```bash
-npm install          # installs node-snap7 (Snap7 is compiled if no prebuilt binary matches)
-npm start            # S7 on :102 (rack 0 / slot 2), HTTP bridge on 0.0.0.0:1881
-npm test             # second window: writes a coil into DB1 over HTTP and reads it back over S7
-```
-
-On Windows you can also double-click `run-virtual-plc.bat`. Open the firewall once (admin PowerShell):
-
-```powershell
-New-NetFirewallRule -DisplayName "Virtual S7 PLC" -Direction Inbound -Protocol TCP -LocalPort 102,1881 -Action Allow
-```
-
-| Option | Effect |
-| --- | --- |
-| `node server.js <ip>` | Listen for S7 on one IP only |
-| `--s7port=<n>` | Use another S7 port (for tests; WinCC needs 102) |
-| `--http=<host>:<port>` | Move the HTTP bridge |
-| `--verbose` | Print every read and write an HMI sends |
-| `--wire` | Decode every S7 message in both directions (for HMIs that show bad or uncertain values) |
-| `--no-cyclic` | Tell the HMI that cyclic reads are not supported, so it falls back to normal reads |
-
-DB1 lives only in the server's memory. After a restart it is empty until the flow's 10-second resync refills it.
-
-**Run as a service on a SIMATIC IOT2050 (Debian):** copy the folder to the device and run `sudo sh deploy/install-iot2050.sh`. It installs the `virtual-s7-plc` systemd service, which starts on every boot and restarts on failure.
-
-### 2. Writing rows from Node-RED
-
-Any client can fill DB1 by posting one row at a time to the HTTP bridge (in this project, an `http request` node with method POST):
-
-```http
-POST http://<virtual-plc-host>:1881/update
-Content-Type: application/json
-
-{ "row": 1, "record": { "batch": "50401", "thk": 0.45, "width": 1220, "customerFull": "..." } }
-```
-
-`row` is 1–10; the `record` keys are listed in `layout.js`. Send `"record": null` to clear a row.
-
-### 3. WinCC
-
-- Add an S7 connection to the virtual PLC: *SIMATIC S7 300/400*, Ethernet, the virtual PLC device's IP, rack 0, slot 2.
-- Create one tag per field and row at `DB1` + `(row − 1) × 160` + the field's offset (see the DB1 layout above).
-- **WinCC 7.5:** in the S7 channel, untick **"Use cyclic read services in the AS"**. The virtual PLC doesn't support cyclic services.
+> Source code is not published, in line with company policy. This repository documents the design with screenshots; all data shown is test data or redacted.
 
 ## 🛠️ Tech Stack & Protocols
 
